@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>旅費分帳｜日本多日旅遊多人即時同步</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-light: #eff6ff;
+      --success: #16a34a;
+      --success-bg: #f0fdf4;
+      --warning: #d97706;
+      --warning-bg: #fffbeb;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --border: #e2e8f0;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 96px;
+      line-height: 1.5;
+    }
+
+    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .container { max-width: 680px; margin: 0 auto; padding: 12px 14px; }
+
+    /* Top Header */
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    .header-inner {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 12px 14px 10px;
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .trip-title { font-size: 1.15rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 6px; }
+    .mode-badge {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      background: var(--warning-bg);
+      color: var(--warning);
+      border: 1px solid #fde68a;
+    }
+    .mode-badge.cloud { background: var(--success-bg); color: var(--success); border-color: #bbf7d0; }
+
+    /* Progress Bar */
+    .progress-wrap { margin-top: 8px; }
+    .progress-meta { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .progress-track { height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--success); border-radius: 999px; transition: width 0.3s ease; width: 0%; }
+
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--muted);
+      padding: 8px 6px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(226, 232, 240, 0.8);
+    }
+    .card-title { font-size: 0.95rem; font-weight: 700; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
+
+    /* Summary Grid */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .stat-box {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+    .stat-label { font-size: 0.78rem; color: var(--muted); }
+    .stat-val { font-size: 1.25rem; font-weight: 700; margin-top: 2px; color: var(--text); }
+
+    /* Buttons */
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: opacity 0.15s, transform 0.05s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #f1f5f9; color: var(--text); border: 1px solid var(--border); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; border-radius: 8px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* Expense List */
+    .day-group-header {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 4px 6px;
+      border-bottom: 1px dashed var(--border);
+      margin-bottom: 8px;
+    }
+    .expense-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .expense-item:last-child { border-bottom: none; padding-bottom: 2px; }
+    .expense-item.deleted { opacity: 0.55; }
+    .expense-item.deleted .exp-title { text-decoration: line-through; }
+    .exp-left { display: flex; gap: 10px; min-width: 0; flex: 1; }
+    .cat-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: #f1f5f9; display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem; flex-shrink: 0;
+    }
+    .exp-info { min-width: 0; flex: 1; }
+    .exp-title { font-weight: 600; font-size: 0.95rem; word-break: break-word; }
+    .exp-meta { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+    .exp-right { text-align: right; flex-shrink: 0; }
+    .exp-twd { font-weight: 700; font-size: 1rem; color: var(--text); }
+    .exp-orig { font-size: 0.74rem; color: var(--muted); }
+    .exp-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+    .pill {
+      display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 0.68rem; font-weight: 600;
+      background: var(--primary-light); color: var(--primary); margin-left: 4px;
+    }
+    .pill.fee { background: #fdf2f8; color: #db2777; }
+
+    /* Settlement */
+    .member-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    .member-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 4px; border-bottom: 1px solid var(--border); font-size: 0.78rem; }
+    .member-table td { padding: 8px 4px; border-bottom: 1px solid #f1f5f9; }
+    .member-table th.num, .member-table td.num { text-align: right; }
+    .net-pos { color: var(--success); font-weight: 700; }
+    .net-neg { color: var(--danger); font-weight: 700; }
+
+    .transfer-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #fff;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .transfer-card.settled { background: var(--success-bg); border-color: #bbf7d0; }
+    .transfer-card.changed { background: var(--warning-bg); border-color: #fcd34d; }
+    .transfer-check { display: flex; align-items: center; gap: 10px; cursor: pointer; flex: 1; }
+    .transfer-check input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--success); cursor: pointer; }
+    .transfer-desc { font-size: 0.94rem; font-weight: 600; }
+    .transfer-sub { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+    .alert-text { color: var(--warning); font-weight: 700; font-size: 0.76rem; margin-top: 3px; }
+    .transfer-amt { font-size: 1.05rem; font-weight: 700; text-align: right; }
+
+    /* FAB */
+    .fab {
+      position: fixed;
+      right: 18px;
+      bottom: 22px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 22px;
+      font-size: 1rem;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
+      cursor: pointer;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .fab:active { transform: scale(0.96); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5);
+      z-index: 50; display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      background: var(--card);
+      width: 100%;
+      max-width: 680px;
+      max-height: 92vh;
+      overflow-y: auto;
+      border-radius: 18px 18px 0 0;
+      padding: 18px 16px 28px;
+      animation: slideUp 0.2s ease-out;
+    }
+    @keyframes slideUp { from { transform: translateY(30px); opacity: 0.6; } to { transform: translateY(0); opacity: 1; } }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-header h2 { margin: 0; font-size: 1.1rem; }
+
+    /* Forms */
+    .form-group { margin-bottom: 12px; }
+    label.field-label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    input[type="text"], input[type="number"], input[type="date"], select, textarea {
+      width: 100%;
+      padding: 10px 11px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      background: #fff;
+      color: var(--text);
+    }
+    input:focus, select:focus, textarea:focus { outline: 2px solid rgba(37,99,235,0.25); border-color: var(--primary); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .switch-row {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #f8fafc; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      font-size: 0.88rem; font-weight: 600;
+    }
+    .split-grid { display: grid; gap: 8px; margin-top: 8px; }
+    .split-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; background: #f8fafc; border-radius: 8px; border: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    .split-row input[type="number"] { width: 105px; padding: 6px 8px; text-align: right; }
+
+    /* Welcome / Room banner */
+    .room-banner {
+      background: var(--primary-light);
+      border: 1px solid #bfdbfe;
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-size: 0.86rem;
+    }
+    .toast {
+      position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
+      background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 999px;
+      font-size: 0.84rem; z-index: 80; opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    .toast.show { opacity: 1; }
+    .hidden { display: none !important; }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #f1f5f9; border: 1px solid var(--border); padding: 4px 10px; border-radius: 999px; font-size: 0.84rem;
+    }
+    .chip button { border: none; background: transparent; color: var(--muted); cursor: pointer; font-weight: 700; padding: 0; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="header-top">
+      <h1 class="trip-title">
+        <span id="uiTripName">日本多日旅遊分帳</span>
+        <span id="uiModeBadge" class="mode-badge">本機展示模式</span>
+      </h1>
+      <button class="btn btn-secondary btn-sm" id="btnShareLink">分享連結</button>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-meta">
+        <span>轉帳結清進度</span>
+        <span class="mono" id="uiProgressText">已結清 0 / 0 筆</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="uiProgressFill"></div>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="expenses">支出明細</button>
+      <button class="tab-btn" data-tab="settlement">結算轉帳</button>
+      <button class="tab-btn" data-tab="settings">行程設定</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <!-- No trip param helper -->
+  <div id="noTripBanner" class="room-banner hidden">
+    <div style="font-weight:700; margin-bottom:4px;">尚未指定行程房間代碼</div>
+    <div style="color:#334155; margin-bottom:8px;">您可以一鍵建立專屬旅遊房間，產生網址分享給旅伴免登入同步記帳。</div>
+    <button class="btn btn-primary btn-sm" id="btnCreateNewRoom">一鍵建立新行程房間</button>
+  </div>
+
+  <!-- TAB 1: EXPENSES -->
+  <section id="tab-expenses">
+    <div class="summary-grid">
+      <div class="stat-box">
+        <div class="stat-label">旅遊總支出 (TWD)</div>
+        <div class="stat-val mono" id="uiTotalTwd">NT$ 0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">人均支出 (TWD)</div>
+        <div class="stat-val mono" id="uiAvgTwd">NT$ 0</div>
+      </div>
+    </div>
+
+    <div class="card" style="padding: 10px 14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <select id="filterDay" style="width:auto; flex:1; padding:6px 10px; font-size:0.86rem;">
+          <option value="ALL">全部天數</option>
+        </select>
+        <label style="font-size:0.8rem; color:var(--muted); display:flex; align-items:center; gap:4px; white-space:nowrap;">
+          <input type="checkbox" id="toggleDeleted" /> 顯示已刪除
+        </label>
+      </div>
+    </div>
+
+    <div class="card" id="expenseListCard">
+      <div id="expenseList"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: SETTLEMENT -->
+  <section id="tab-settlement" class="hidden">
+    <div class="card">
+      <div class="card-title">
+        <span>成員淨額總覽 (TWD)</span>
+        <span style="font-size:0.74rem; color:var(--muted); font-weight:500;">最大餘數法整數結算</span>
+      </div>
+      <table class="member-table">
+        <thead>
+          <tr>
+            <th>成員</th>
+            <th class="num">已付</th>
+            <th class="num">應付</th>
+            <th class="num">淨額</th>
+          </tr>
+        </thead>
+        <tbody id="memberSummaryBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>最少轉帳建議清單</span>
+        <span style="font-size:0.74rem; color:var(--muted); font-weight:500;">勾選後即時同步</span>
+      </div>
+      <div id="transferList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">匯出與分享</div>
+      <div class="btn-row">
+        <button class="btn btn-success btn-sm" id="btnCopyLine">複製 LINE 對帳摘要</button>
+        <button class="btn btn-secondary btn-sm" id="btnExportCsv">匯出 CSV</button>
+        <button class="btn btn-secondary btn-sm" id="btnExportJson">備份 JSON</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: SETTINGS -->
+  <section id="tab-settings" class="hidden">
+    <div class="card">
+      <div class="card-title">基本行程資訊</div>
+      <div class="form-group">
+        <label class="field-label">行程名稱</label>
+        <input type="text" id="setTripName" />
+      </div>
+      <div class="form-group">
+        <label class="field-label">房間代碼（網址 ?trip=）</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="setTripId" class="mono" readonly style="background:#f8fafc;" />
+          <button class="btn btn-primary btn-sm" id="btnSaveTripName">儲存名稱</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">旅伴成員</div>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="inputNewMember" placeholder="輸入成員暱稱" />
+        <button class="btn btn-primary btn-sm" id="btnAddMember">新增</button>
+      </div>
+      <div class="chip-list" id="memberChipList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">旅遊天數與日期</div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <input type="text" id="inputNewDayLabel" placeholder="如 Day 4" />
+        <input type="date" id="inputNewDayDate" />
+      </div>
+      <button class="btn btn-secondary btn-sm" id="btnAddDay">新增天數</button>
+      <div id="daySettingsList" style="margin-top:10px; display:grid; gap:6px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">幣別與匯率（對 TWD）</div>
+      <div style="font-size:0.78rem; color:var(--muted); margin-bottom:8px;">
+        修改匯率僅影響「之後新增」的支出，已儲存的舊帳會保留記帳當下的 TWD 金額。
+      </div>
+      <div id="currencyList" style="display:grid; gap:8px; margin-bottom:10px;"></div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <input type="text" id="inputNewCurrCode" placeholder="幣別代碼如 USD / KRW" />
+        <input type="number" step="0.0001" id="inputNewCurrRate" placeholder="1 單位 = ? TWD" />
+      </div>
+      <button class="btn btn-secondary btn-sm" id="btnAddCurrency">新增／更新幣別</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">資料庫與進階</div>
+      <div class="btn-row">
+        <button class="btn btn-secondary btn-sm" id="btnResetDemo">重設本機範例資料</button>
+        <button class="btn btn-primary btn-sm" id="btnNewRoomFromSettings">建立全新房間</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Floating Action Button -->
+<button class="fab" id="btnOpenAdd">＋ 記一筆</button>
+
+<!-- Add / Edit Expense Modal -->
+<div class="modal-backdrop" id="expenseModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2 id="modalTitle">新增支出</h2>
+      <button class="btn btn-secondary btn-sm" id="btnCloseModal">關閉</button>
+    </div>
+    <form id="expenseForm">
+      <input type="hidden" id="editExpenseId" />
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="field-label">旅遊天數</label>
+          <select id="expDay"></select>
+        </div>
+        <div class="form-group">
+          <label class="field-label">分類</label>
+          <select id="expCategory"></select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="field-label">項目名稱</label>
+        <input type="text" id="expTitle" required placeholder="例如：一蘭拉麵、Lawson 宵夜、新幹線" />
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="field-label">幣別</label>
+          <select id="expCurrency"></select>
+        </div>
+        <div class="form-group">
+          <label class="field-label">原幣金額</label>
+          <input type="number" id="expAmount" step="any" min="0" required placeholder="0" class="mono" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <div class="switch-row">
+          <span>另加 10% 服務費／深夜加成</span>
+          <input type="checkbox" id="expServiceFee" style="width:18px; height:18px; accent-color:var(--primary);" />
+        </div>
+        <div style="font-size:0.78rem; color:var(--muted); margin-top:4px; display:flex; justify-content:space-between;">
+          <span id="rateHint">匯率：1 JPY = 0.215 TWD</span>
+          <span class="mono" style="font-weight:700; color:var(--primary);" id="twdPreview">換算 ≈ NT$ 0</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="field-label">付款人</label>
+          <select id="expPayer"></select>
+        </div>
+        <div class="form-group">
+          <label class="field-label">分攤方式</label>
+          <select id="expSplitMode">
+            <option value="all">全體平分</option>
+            <option value="selected">勾選部分成員</option>
+            <option value="custom">自訂金額 (TWD)</option>
+            <option value="weight">自訂比例／權重</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group" id="splitDetailArea"></div>
+
+      <div class="form-group">
+        <label class="field-label">備註（選填）</label>
+        <input type="text" id="expNote" placeholder="刷哪張卡、含稅與否、備忘..." />
+      </div>
+
+      <div style="display:flex; gap:10px; margin-top:14px;">
+        <button type="submit" class="btn btn-primary" style="flex:1; padding:12px;">儲存支出</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+  /* =========================================================================
+   * 1. Firebase 設定區塊（貼上您的 Firebase 專案設定即可啟用多人即時雲端同步）
+   * 若保持空白，系統會自動切換為「本機展示模式 (localStorage)」並載入 3 筆 JPY 範例。
+   * ========================================================================= */
+  const firebaseConfig = {
+
+apiKey: "AIzaSyAiqxIwG6ijEcGz41HPnWLPPMvz0iF3f_I",
+  authDomain: "jp-f8bd2.firebaseapp.com",
+  projectId: "jp-f8bd2",
+  storageBucket: "jp-f8bd2.firebasestorage.app",
+  messagingSenderId: "1019767998848",
+  appId: "1:1019767998848:web:74549bfb071e6d8c231965"
+};
+
+  /* -------------------------------------------------------------------------
+   * Firestore 安全規則範例（請貼到 Firebase Console > Firestore > Rules）
+   * -------------------------------------------------------------------------
+   * rules_version = '2';
+   * service cloud.firestore {
+   *   match /databases/{database}/documents {
+   *     match /trips/{tripId} {
+   *       allow read, write: if tripId.size() >= 4;
+   *       match /expenses/{expenseId} {
+   *         allow read, write: if true;
+   *       }
+   *       match /settlements/{pairKey} {
+   *         allow read, write: if true;
+   *       }
+   *     }
+   *   }
+   * }
+   * ------------------------------------------------------------------------- */
+
+  const CATEGORIES = [
+    { key: "住宿", icon: "🏨", desc: "飯店、溫泉旅館、入湯稅／住宿稅" },
+    { key: "交通", icon: "🚄", desc: "新幹線、JR Pass、IC卡、租車／油資" },
+    { key: "餐飲", icon: "🍜", desc: "拉麵、燒肉、居酒屋、咖啡甜點" },
+    { key: "便利商店", icon: "🏪", desc: "7-11、Lawson、FamilyMart 宵夜飲料" },
+    { key: "門票體驗", icon: "🎟️", desc: "樂園、神社寺廟、展望台、和服體驗" },
+    { key: "藥妝購物", icon: "🛍️", desc: "藥妝、伴手禮、電器、免稅品" },
+    { key: "其他", icon: "🧳", desc: "置物櫃、網卡／eSIM、零星雜支" }
+  ];
+
+  const isCloudConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+  const urlParams = new URLSearchParams(window.location.search);
+  let tripId = urlParams.get("trip");
+  const hasTripParam = Boolean(tripId);
+  if (!tripId) tripId = "demo-jp-2026";
+
+  // App State
+  let db = null;
+  let fs = null;
+  let tripData = {
+    name: "日本多日旅遊分帳",
+    members: ["景翔", "小琪", "阿哲"],
+    days: [
+      { label: "Day 1", date: "2026-12-12" },
+      { label: "Day 2", date: "2026-12-13" },
+      { label: "Day 3", date: "2026-12-14" }
+    ],
+    currencies: { TWD: 1, JPY: 0.215 }
+  };
+  let expenses = [];
+  let settlementsMap = {}; // pairKey -> { from, to, amount, settled, settledAt }
+
+  const LS_PREFIX = `jp_split_${tripId}_`;
+
+  // DOM helpers
+  const $ = (id) => document.getElementById(id);
+  const showToast = (msg) => {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+  };
+  const fmtTwd = (n) => `NT$ ${Math.round(n).toLocaleString("zh-TW")}`;
+  const fmtOrig = (curr, amt) => `${Number(amt).toLocaleString("zh-TW", { maximumFractionDigits: 2 })} ${curr}`;
+  const pairKeyOf = (from, to) => `${from}__${to}`;
+  const genId = () => (crypto.randomUUID ? crypto.randomUUID() : "id_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8));
+
+  // Default Demo Data (3 JPY records across days & categories)
+  function createDemoExpenses() {
+    return [
+      {
+        id: "demo-1",
+        dayLabel: "Day 1",
+        category: "交通",
+        title: "ICOCA／Suica 卡儲值與機場快線",
+        payer: "景翔",
+        currency: "JPY",
+        originalAmount: 9000,
+        rateToTwd: 0.215,
+        serviceFee10: false,
+        twdAmount: Math.round(9000 * 0.215),
+        splitMode: "all",
+        participants: ["景翔", "小琪", "阿哲"],
+        customAmounts: {},
+        weights: {},
+        note: "3 人份交通卡",
+        deleted: false,
+        createdAt: new Date(Date.now() - 86400000 * 2).toISOString()
+      },
+      {
+        id: "demo-2",
+        dayLabel: "Day 2",
+        category: "餐飲",
+        title: "博多牛腸鍋居酒屋晚餐",
+        payer: "小琪",
+        currency: "JPY",
+        originalAmount: 14800,
+        rateToTwd: 0.215,
+        serviceFee10: true,
+        twdAmount: Math.round(14800 * 1.1 * 0.215),
+        splitMode: "all",
+        participants: ["景翔", "小琪", "阿哲"],
+        customAmounts: {},
+        weights: {},
+        note: "含 10% 深夜座位費／服務費",
+        deleted: false,
+        createdAt: new Date(Date.now() - 86400000).toISOString()
+      },
+      {
+        id: "demo-3",
+        dayLabel: "Day 3",
+        category: "便利商店",
+        title: "Lawson 宵夜炸雞與飲料",
+        payer: "阿哲",
+        currency: "JPY",
+        originalAmount: 2650,
+        rateToTwd: 0.215,
+        serviceFee10: false,
+        twdAmount: Math.round(2650 * 0.215),
+        splitMode: "selected",
+        participants: ["景翔", "阿哲"],
+        customAmounts: {},
+        weights: {},
+        note: "小琪先睡沒吃",
+        deleted: false,
+        createdAt: new Date().toISOString()
+      }
+    ];
+  }
+
+  /* =========================================================================
+   * 2. 最大餘數法整數分攤 & 最少轉帳次數演算法
+   * ========================================================================= */
+  function calculateExpenseShares(exp) {
+    const total = Math.round(exp.twdAmount || 0);
+    const members = tripData.members;
+    const shares = {};
+    members.forEach((m) => (shares[m] = 0));
+
+    if (exp.splitMode === "custom" && exp.customAmounts) {
+      let sum = 0;
+      members.forEach((m) => {
+        const v = Math.round(Number(exp.customAmounts[m] || 0));
+        shares[m] = v;
+        sum += v;
+      });
+      // 若自訂總額與支出有誤差，補在付款人身上確保嚴格平衡
+      if (sum !== total && shares[exp.payer] !== undefined) {
+        shares[exp.payer] += (total - sum);
+      }
+      return shares;
+    }
+
+    let targets = [];
+    let weights = [];
+    if (exp.splitMode === "all") {
+      targets = [...members];
+      weights = targets.map(() => 1);
+    } else if (exp.splitMode === "selected") {
+      targets = (exp.participants || []).filter((m) => members.includes(m));
+      if (targets.length === 0) targets = [...members];
+      weights = targets.map(() => 1);
+    } else if (exp.splitMode === "weight") {
+      targets = members.filter((m) => Number(exp.weights?.[m] || 0) > 0);
+      if (targets.length === 0) {
+        targets = [...members];
+        weights = targets.map(() => 1);
+      } else {
+        weights = targets.map((m) => Number(exp.weights[m]));
+      }
+    }
+
+    const totalWeight = weights.reduce((a, b) => a + b, 0) || 1;
+    const raw = targets.map((m, i) => {
+      const exact = (total * weights[i]) / totalWeight;
+      const base = Math.floor(exact);
+      return { member: m, base, rem: exact - base };
+    });
+
+    let remainder = total - raw.reduce((a, b) => a + b.base, 0);
+    // 依小數餘數由大到小排序；平手時優先由付款人承擔
+    raw.sort((a, b) => {
+      if (Math.abs(b.rem - a.rem) > 1e-9) return b.rem - a.rem;
+      if (a.member === exp.payer) return -1;
+      if (b.member === exp.payer) return 1;
+      return 0;
+    });
+
+    for (let i = 0; i < remainder; i++) {
+      raw[i % raw.length].base += 1;
+    }
+    raw.forEach((r) => (shares[r.member] = r.base));
+    return shares;
+  }
+
+  function computeSettlement() {
+    const active = expenses.filter((e) => !e.deleted);
+    const paid = {};
+    const owed = {};
+    tripData.members.forEach((m) => {
+      paid[m] = 0;
+      owed[m] = 0;
+    });
+
+    let totalTwd = 0;
+    active.forEach((exp) => {
+      const amt = Math.round(exp.twdAmount || 0);
+      totalTwd += amt;
+      if (paid[exp.payer] !== undefined) paid[exp.payer] += amt;
+      const sh = calculateExpenseShares(exp);
+      Object.entries(sh).forEach(([m, v]) => {
+        if (owed[m] !== undefined) owed[m] += v;
+      });
+    });
+
+    const netList = tripData.members.map((m) => ({
+      member: m,
+      paid: paid[m],
+      owed: owed[m],
+      net: paid[m] - owed[m]
+    }));
+
+    // 最少轉帳次數（貪婪最大債權/債務配對）
+    const debtors = netList.filter((x) => x.net < 0).map((x) => ({ m: x.member, amt: -x.net })).sort((a, b) => b.amt - a.amt);
+    const creditors = netList.filter((x) => x.net > 0).map((x) => ({ m: x.member, amt: x.net })).sort((a, b) => b.amt - a.amt);
+
+    const transfers = [];
+    let i = 0, j = 0;
+    while (i < debtors.length && j < creditors.length) {
+      const d = debtors[i];
+      const c = creditors[j];
+      const move = Math.min(d.amt, c.amt);
+      if (move > 0) {
+        transfers.push({ from: d.m, to: c.m, amount: move, key: pairKeyOf(d.m, c.m) });
+      }
+      d.amt -= move;
+      c.amt -= move;
+      if (d.amt === 0) i++;
+      if (c.amt === 0) j++;
+    }
+
+    return { totalTwd, netList, transfers };
+  }
+
+  /* =========================================================================
+   * 3. 資料讀寫層（Firestore 即時同步 + 離線快取 / localStorage 展示模式）
+   * ========================================================================= */
+  async function initStorage() {
+    if (!hasTripParam) $("noTripBanner").classList.remove("hidden");
+    $("setTripId").value = tripId;
+
+    if (isCloudConfigured) {
+      try {
+        const appMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+        fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+        const app = appMod.initializeApp(firebaseConfig);
+        db = fs.initializeFirestore(app, {
+          localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() })
+        });
+        $("uiModeBadge").textContent = "雲端即時同步";
+        $("uiModeBadge").classList.add("cloud");
+
+        const tripRef = fs.doc(db, "trips", tripId);
+        const snap = await fs.getDoc(tripRef);
+        if (!snap.exists()) {
+          await fs.setDoc(tripRef, { ...tripData, createdAt: new Date().toISOString() });
+        }
+
+        fs.onSnapshot(tripRef, (s) => {
+          if (s.exists()) {
+            tripData = { ...tripData, ...s.data() };
+            renderAll();
+          }
+        });
+
+        fs.onSnapshot(fs.collection(db, "trips", tripId, "expenses"), (qSnap) => {
+          expenses = qSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          expenses.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+          renderAll();
+        });
+
+        fs.onSnapshot(fs.collection(db, "trips", tripId, "settlements"), (qSnap) => {
+          const map = {};
+          qSnap.docs.forEach((d) => (map[d.id] = d.data()));
+          settlementsMap = map;
+          renderAll();
+        });
+        return;
+      } catch (err) {
+        console.error("Firebase 初始化失敗，切換為本機模式:", err);
+        showToast("雲端連線異常，暫用本機模式");
+      }
+    }
+
+    // LocalStorage Fallback
+    loadLocalState();
+    renderAll();
+  }
+
+  function loadLocalState() {
+    const savedTrip = localStorage.getItem(LS_PREFIX + "trip");
+    const savedExp = localStorage.getItem(LS_PREFIX + "expenses");
+    const savedSet = localStorage.getItem(LS_PREFIX + "settlements");
+    if (savedTrip) tripData = JSON.parse(savedTrip);
+    if (savedExp) expenses = JSON.parse(savedExp);
+    else {
+      expenses = createDemoExpenses();
+      localStorage.setItem(LS_PREFIX + "expenses", JSON.stringify(expenses));
+    }
+    if (savedSet) settlementsMap = JSON.parse(savedSet);
+  }
+
+  function saveLocalState() {
+    localStorage.setItem(LS_PREFIX + "trip", JSON.stringify(tripData));
+    localStorage.setItem(LS_PREFIX + "expenses", JSON.stringify(expenses));
+    localStorage.setItem(LS_PREFIX + "settlements", JSON.stringify(settlementsMap));
+  }
+
+  async function saveTripMeta(patch) {
+    tripData = { ...tripData, ...patch, updatedAt: new Date().toISOString() };
+    if (db && fs) {
+      await fs.setDoc(fs.doc(db, "trips", tripId), tripData, { merge: true });
+    } else {
+      saveLocalState();
+      renderAll();
+    }
+  }
+
+  async function upsertExpense(exp) {
+    const id = exp.id || genId();
+    const record = { ...exp, id, updatedAt: new Date().toISOString() };
+    if (!record.createdAt) record.createdAt = new Date().toISOString();
+
+    if (db && fs) {
+      await fs.setDoc(fs.doc(db, "trips", tripId, "expenses", id), record, { merge: true });
+    } else {
+      const idx = expenses.findIndex((e) => e.id === id);
+      if (idx >= 0) expenses[idx] = record;
+      else expenses.unshift(record);
+      saveLocalState();
+      renderAll();
+    }
+  }
+
+  async function setSettlementRecord(pairKey, payload) {
+    settlementsMap[pairKey] = payload;
+    if (db && fs) {
+      await fs.setDoc(fs.doc(db, "trips", tripId, "settlements", pairKey), payload, { merge: true });
+    } else {
+      saveLocalState();
+      renderAll();
+    }
+  }
+
+  /* =========================================================================
+   * 4. 畫面渲染
+   * ========================================================================= */
+  function renderAll() {
+    $("uiTripName").textContent = tripData.name;
+    $("setTripName").value = tripData.name;
+
+    const { totalTwd, netList, transfers } = computeSettlement();
+    $("uiTotalTwd").textContent = fmtTwd(totalTwd);
+    const avg = tripData.members.length ? Math.round(totalTwd / tripData.members.length) : 0;
+    $("uiAvgTwd").textContent = fmtTwd(avg);
+
+    // 偵測金額變動並自動解除已結清打勾
+    let settledCount = 0;
+    const changedKeys = new Set();
+    transfers.forEach((tr) => {
+      const rec = settlementsMap[tr.key];
+      if (rec && rec.settled) {
+        if (Math.round(rec.amount) !== Math.round(tr.amount)) {
+          changedKeys.add(tr.key);
+          // 自動解除勾選
+          const updated = { ...rec, settled: false, amountChanged: true, previousAmount: rec.amount, amount: tr.amount };
+          settlementsMap[tr.key] = updated;
+          if (db && fs) {
+            fs.setDoc(fs.doc(db, "trips", tripId, "settlements", tr.key), updated, { merge: true });
+          } else {
+            saveLocalState();
+          }
+        } else {
+          settledCount++;
+        }
+      } else if (rec && rec.amountChanged) {
+        changedKeys.add(tr.key);
+      }
+    });
+
+    const totalTr = transfers.length;
+    $("uiProgressText").textContent = `已結清 ${settledCount} / ${totalTr} 筆`;
+    $("uiProgressFill").style.width = totalTr ? `${Math.round((settledCount / totalTr) * 100)}%` : "0%";
+
+    renderFilterDays();
+    renderExpenseList();
+    renderSettlement(netList, transfers, changedKeys);
+    renderSettings();
+  }
+
+  function renderFilterDays() {
+    const sel = $("filterDay");
+    const curr = sel.value;
+    sel.innerHTML = `<option value="ALL">全部天數</option>` +
+      tripData.days.map((d) => `<option value="${d.label}">${d.label}${d.date ? " (" + d.date.slice(5) + ")" : ""}</option>`).join("");
+    if ([...sel.options].some((o) => o.value === curr)) sel.value = curr;
+  }
+
+  function renderExpenseList() {
+    const showDeleted = $("toggleDeleted").checked;
+    const dayFilter = $("filterDay").value;
+    const list = expenses.filter((e) => (showDeleted || !e.deleted) && (dayFilter === "ALL" || e.dayLabel === dayFilter));
+
+    const container = $("expenseList");
+    if (list.length === 0) {
+      container.innerHTML = `<div style="text-align:center; color:var(--muted); padding:26px 8px;">目前尚無支出紀錄，點擊右下角「＋ 記一筆」開始吧！</div>`;
+      return;
+    }
+
+    const groups = {};
+    list.forEach((e) => {
+      const k = e.dayLabel || "未分類天數";
+      if (!groups[k]) groups[k] = [];
+      groups[k].push(e);
+    });
+
+    const catMap = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.icon]));
+    let html = "";
+    Object.entries(groups).forEach(([day, items]) => {
+      const dayMeta = tripData.days.find((d) => d.label === day);
+      const daySum = items.filter((i) => !i.deleted).reduce((s, i) => s + Math.round(i.twdAmount || 0), 0);
+      html += `<div class="day-group-header">
+        <span>${day}${dayMeta?.date ? " · " + dayMeta.date : ""}</span>
+        <span class="mono">${fmtTwd(daySum)}</span>
+      </div>`;
+      items.forEach((exp) => {
+        const splitText = exp.splitMode === "all" ? "全體平分"
+          : exp.splitMode === "selected" ? `指定 ${(exp.participants || []).length} 人`
+          : exp.splitMode === "custom" ? "自訂金額" : "比例權重";
+        html += `<div class="expense-item ${exp.deleted ? "deleted" : ""}">
+          <div class="exp-left">
+            <div class="cat-icon">${catMap[exp.category] || "🧾"}</div>
+            <div class="exp-info">
+              <div class="exp-title">${escapeHtml(exp.title)}${exp.serviceFee10 ? `<span class="pill fee">+10%</span>` : ""}</div>
+              <div class="exp-meta">${exp.payer} 付 · ${exp.category} · ${splitText}${exp.note ? " · " + escapeHtml(exp.note) : ""}</div>
+            </div>
+          </div>
+          <div class="exp-right">
+            <div class="exp-twd mono">${fmtTwd(exp.twdAmount)}</div>
+            <div class="exp-orig mono">${exp.currency !== "TWD" ? fmtOrig(exp.currency, exp.originalAmount) : "原幣 TWD"}</div>
+            <div class="exp-actions">
+              ${exp.deleted
+                ? `<button class="btn btn-secondary btn-sm" data-restore="${exp.id}">復原</button>`
+                : `<button class="btn btn-secondary btn-sm" data-edit="${exp.id}">編輯</button>
+                   <button class="btn btn-danger btn-sm" data-del="${exp.id}">刪除</button>`}
+            </div>
+          </div>
+        </div>`;
+      });
+    });
+    container.innerHTML = html;
+
+    container.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => openExpenseModal(b.dataset.edit));
+    container.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
+      const target = expenses.find((e) => e.id === b.dataset.del);
+      if (target) { await upsertExpense({ ...target, deleted: true }); showToast("已刪除，可勾選「顯示已刪除」復原"); }
+    });
+    container.querySelectorAll("[data-restore]").forEach((b) => b.onclick = async () => {
+      const target = expenses.find((e) => e.id === b.dataset.restore);
+      if (target) { await upsertExpense({ ...target, deleted: false }); showToast("已復原支出"); }
+    });
+  }
+
+  function renderSettlement(netList, transfers, changedKeys) {
+    $("memberSummaryBody").innerHTML = netList.map((row) => `
+      <tr>
+        <td style="font-weight:600;">${escapeHtml(row.member)}</td>
+        <td class="num mono">${row.paid.toLocaleString()}</td>
+        <td class="num mono">${row.owed.toLocaleString()}</td>
+        <td class="num mono ${row.net > 0 ? "net-pos" : row.net < 0 ? "net-neg" : ""}">
+          ${row.net > 0 ? "+" : ""}${row.net.toLocaleString()}
+        </td>
+      </tr>
+    `).join("");
+
+    const tl = $("transferList");
+    if (transfers.length === 0) {
+      tl.innerHTML = `<div style="text-align:center; color:var(--success); padding:18px; font-weight:600;">🎉 目前帳目已完全平衡，無須轉帳！</div>`;
+      return;
+    }
+
+    tl.innerHTML = transfers.map((tr) => {
+      const rec = settlementsMap[tr.key] || {};
+      const isSettled = Boolean(rec.settled && Math.round(rec.amount) === Math.round(tr.amount));
+      const isChanged = changedKeys.has(tr.key);
+      return `<div class="transfer-card ${isSettled ? "settled" : isChanged ? "changed" : ""}">
+        <label class="transfer-check">
+          <input type="checkbox" data-pair="${tr.key}" data-from="${escapeHtml(tr.from)}" data-to="${escapeHtml(tr.to)}" data-amt="${tr.amount}" ${isSettled ? "checked" : ""} />
+          <div>
+            <div class="transfer-desc">${escapeHtml(tr.from)} → ${escapeHtml(tr.to)}</div>
+            <div class="transfer-sub">${isSettled ? `✅ 已結清 (${rec.settledAt ? rec.settledAt.slice(5, 16).replace("T", " ") : "已確認"})` : "尚未結清"}</div>
+            ${isChanged ? `<div class="alert-text">⚠ 金額已變動，請重新確認</div>` : ""}
+          </div>
+        </label>
+        <div class="transfer-amt mono">${fmtTwd(tr.amount)}</div>
+      </div>`;
+    }).join("");
+
+    tl.querySelectorAll("input[type='checkbox']").forEach((chk) => {
+      chk.onchange = async () => {
+        const key = chk.dataset.pair;
+        const checked = chk.checked;
+        await setSettlementRecord(key, {
+          from: chk.dataset.from,
+          to: chk.dataset.to,
+          amount: Number(chk.dataset.amt),
+          settled: checked,
+          amountChanged: false,
+          settledAt: checked ? new Date().toISOString() : null
+        });
+        showToast(checked ? "已標記結清" : "已取消結清");
+      };
+    });
+  }
+
+  function renderSettings() {
+    $("memberChipList").innerHTML = tripData.members.map((m) => `
+      <span class="chip">${escapeHtml(m)}
+        ${tripData.members.length > 1 ? `<button data-rm-member="${escapeHtml(m)}">×</button>` : ""}
+      </span>
+    `).join("");
+    $("memberChipList").querySelectorAll("[data-rm-member]").forEach((b) => {
+      b.onclick = () => {
+        const name = b.dataset.rmMember;
+        saveTripMeta({ members: tripData.members.filter((m) => m !== name) });
+      };
+    });
+
+    $("daySettingsList").innerHTML = tripData.days.map((d, idx) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; padding:6px 10px; border-radius:8px; font-size:0.86rem;">
+        <span><strong>${escapeHtml(d.label)}</strong> ${d.date || ""}</span>
+        ${tripData.days.length > 1 ? `<button class="btn btn-danger btn-sm" data-rm-day="${idx}">移除</button>` : ""}
+      </div>
+    `).join("");
+    $("daySettingsList").querySelectorAll("[data-rm-day]").forEach((b) => {
+      b.onclick = () => {
+        const next = tripData.days.filter((_, i) => i !== Number(b.dataset.rmDay));
+        saveTripMeta({ days: next });
+      };
+    });
+
+    $("currencyList").innerHTML = Object.entries(tripData.currencies).map(([code, rate]) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; padding:7px 10px; border-radius:8px; font-size:0.86rem;">
+        <span><strong>${escapeHtml(code)}</strong> → TWD</span>
+        <span class="mono">1 ${code} = ${rate} TWD</span>
+      </div>
+    `).join("");
+  }
+
+  /* =========================================================================
+   * 5. 新增／編輯 Modal 互動
+   * ========================================================================= */
+  function openExpenseModal(editId = null) {
+    const exp = editId ? expenses.find((e) => e.id === editId) : null;
+    $("modalTitle").textContent = exp ? "編輯支出" : "新增支出";
+    $("editExpenseId").value = exp ? exp.id : "";
+
+    $("expDay").innerHTML = tripData.days.map((d) => `<option value="${d.label}">${d.label}</option>`).join("");
+    $("expCategory").innerHTML = CATEGORIES.map((c) => `<option value="${c.key}">${c.icon} ${c.key}（${c.desc}）</option>`).join("");
+    $("expCurrency").innerHTML = Object.keys(tripData.currencies).map((c) => `<option value="${c}">${c}</option>`).join("");
+    $("expPayer").innerHTML = tripData.members.map((m) => `<option value="${m}">${m}</option>`).join("");
+
+    $("expDay").value = exp ? exp.dayLabel : (tripData.days[0]?.label || "Day 1");
+    $("expCategory").value = exp ? exp.category : "餐飲";
+    $("expTitle").value = exp ? exp.title : "";
+    $("expCurrency").value = exp ? exp.currency : (tripData.currencies.JPY ? "JPY" : "TWD");
+    $("expAmount").value = exp ? exp.originalAmount : "";
+    $("expServiceFee").checked = Boolean(exp?.serviceFee10);
+    $("expPayer").value = exp ? exp.payer : tripData.members[0];
+    $("expSplitMode").value = exp ? exp.splitMode : "all";
+    $("expNote").value = exp ? (exp.note || "") : "";
+
+    updateTwdPreview(exp?.rateToTwd);
+    renderSplitInputs(exp);
+    $("expenseModal").classList.add("open");
+  }
+
+  function updateTwdPreview(lockedRate = null) {
+    const curr = $("expCurrency").value;
+    const rate = lockedRate ?? (tripData.currencies[curr] || 1);
+    const rawAmt = Number($("expAmount").value || 0);
+    const mult = $("expServiceFee").checked ? 1.1 : 1;
+    const twd = Math.round(rawAmt * mult * rate);
+    $("rateHint").textContent = `匯率：1 ${curr} = ${rate} TWD`;
+    $("twdPreview").textContent = `換算 ≈ ${fmtTwd(twd)}`;
+    return { rate, twd };
+  }
+
+  function renderSplitInputs(existingExp = null) {
+    const mode = $("expSplitMode").value;
+    const area = $("splitDetailArea");
+    if (mode === "all") {
+      area.innerHTML = `<div style="font-size:0.8rem; color:var(--muted);">全體 ${tripData.members.length} 位成員平分（尾數依最大餘數法，平手由付款人承擔）。</div>`;
+      return;
+    }
+    if (mode === "selected") {
+      const selected = existingExp?.participants || tripData.members;
+      area.innerHTML = `<div class="split-grid">` + tripData.members.map((m) => `
+        <label class="split-row">
+          <span>${escapeHtml(m)}</span>
+          <input type="checkbox" class="split-chk" value="${escapeHtml(m)}" ${selected.includes(m) ? "checked" : ""} />
+        </label>
+      `).join("") + `</div>`;
+      return;
+    }
+    if (mode === "custom") {
+      area.innerHTML = `<div class="split-grid">` + tripData.members.map((m) => `
+        <div class="split-row">
+          <span>${escapeHtml(m)} (TWD)</span>
+          <input type="number" class="split-custom mono" data-m="${escapeHtml(m)}" value="${existingExp?.customAmounts?.[m] ?? 0}" min="0" />
+        </div>
+      `).join("") + `</div>`;
+      return;
+    }
+    if (mode === "weight") {
+      area.innerHTML = `<div class="split-grid">` + tripData.members.map((m) => `
+        <div class="split-row">
+          <span>${escapeHtml(m)} 權重</span>
+          <input type="number" class="split-weight mono" data-m="${escapeHtml(m)}" value="${existingExp?.weights?.[m] ?? 1}" step="0.5" min="0" />
+        </div>
+      `).join("") + `</div>`;
+    }
+  }
+
+  /* =========================================================================
+   * 6. 匯出與分享（LINE 摘要 / CSV / JSON）
+   * ========================================================================= */
+  function buildLineSummary() {
+    const active = expenses.filter((e) => !e.deleted);
+    const { totalTwd, transfers } = computeSettlement();
+    let lines = [`【${tripData.name}】對帳摘要`, `總支出：${fmtTwd(totalTwd)}`, ""];
+
+    lines.push("📅 每日小計：");
+    const daySums = {};
+    active.forEach((e) => (daySums[e.dayLabel] = (daySums[e.dayLabel] || 0) + Math.round(e.twdAmount || 0)));
+    tripData.days.forEach((d) => {
+      if (daySums[d.label]) lines.push(`• ${d.label}：${fmtTwd(daySums[d.label])}`);
+    });
+
+    lines.push("", "💸 轉帳結算清單：");
+    if (transfers.length === 0) lines.push("• 已完全平衡");
+    else {
+      transfers.forEach((tr) => {
+        const rec = settlementsMap[tr.key];
+        const ok = rec && rec.settled && Math.round(rec.amount) === Math.round(tr.amount);
+        lines.push(`${ok ? "✅" : "⬜"} ${tr.from} → ${tr.to}：${fmtTwd(tr.amount)}${ok ? " (已結清)" : ""}`);
+      });
+    }
+    lines.push("", `連結：${window.location.href}`);
+    return lines.join("\n");
+  }
+
+  function downloadFile(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function escapeHtml(s = "") {
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  /* =========================================================================
+   * 7. 事件綁定
+   * ========================================================================= */
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      ["expenses", "settlement", "settings"].forEach((t) => {
+        $(`tab-${t}`).classList.toggle("hidden", btn.dataset.tab !== t);
+      });
+    };
+  });
+
+  $("btnOpenAdd").onclick = () => openExpenseModal();
+  $("btnCloseModal").onclick = () => $("expenseModal").classList.remove("open");
+  $("filterDay").onchange = renderExpenseList;
+  $("toggleDeleted").onchange = renderExpenseList;
+  $("expCurrency").onchange = () => updateTwdPreview();
+  $("expAmount").oninput = () => updateTwdPreview();
+  $("expServiceFee").onchange = () => updateTwdPreview();
+  $("expSplitMode").onchange = () => renderSplitInputs();
+
+  $("expenseForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const editId = $("editExpenseId").value;
+    const oldExp = editId ? expenses.find((x) => x.id === editId) : null;
+    const curr = $("expCurrency").value;
+    const rateToTwd = (oldExp && oldExp.currency === curr) ? oldExp.rateToTwd : (tripData.currencies[curr] || 1);
+    const originalAmount = Number($("expAmount").value || 0);
+    const serviceFee10 = $("expServiceFee").checked;
+    const twdAmount = Math.round(originalAmount * (serviceFee10 ? 1.1 : 1) * rateToTwd);
+    const splitMode = $("expSplitMode").value;
+
+    const participants = [...document.querySelectorAll(".split-chk:checked")].map((c) => c.value);
+    const customAmounts = {};
+    document.querySelectorAll(".split-custom").forEach((i) => (customAmounts[i.dataset.m] = Number(i.value || 0)));
+    const weights = {};
+    document.querySelectorAll(".split-weight").forEach((i) => (weights[i.dataset.m] = Number(i.value || 0)));
+
+    await upsertExpense({
+      id: editId || undefined,
+      dayLabel: $("expDay").value,
+      category: $("expCategory").value,
+      title: $("expTitle").value.trim(),
+      payer: $("expPayer").value,
+      currency: curr,
+      originalAmount,
+      rateToTwd,
+      serviceFee10,
+      twdAmount,
+      splitMode,
+      participants,
+      customAmounts,
+      weights,
+      note: $("expNote").value.trim(),
+      deleted: false,
+      createdAt: oldExp?.createdAt
+    });
+
+    $("expenseModal").classList.remove("open");
+    showToast(editId ? "已更新支出" : "已新增支出");
+  };
+
+  $("btnSaveTripName").onclick = () => {
+    const name = $("setTripName").value.trim();
+    if (name) { saveTripMeta({ name }); showToast("已更新行程名稱"); }
+  };
+  $("btnAddMember").onclick = () => {
+    const name = $("inputNewMember").value.trim();
+    if (name && !tripData.members.includes(name)) {
+      saveTripMeta({ members: [...tripData.members, name] });
+      $("inputNewMember").value = "";
+    }
+  };
+  $("btnAddDay").onclick = () => {
+    const label = $("inputNewDayLabel").value.trim() || `Day ${tripData.days.length + 1}`;
+    const date = $("inputNewDayDate").value;
+    saveTripMeta({ days: [...tripData.days, { label, date }] });
+    $("inputNewDayLabel").value = "";
+  };
+  $("btnAddCurrency").onclick = () => {
+    const code = $("inputNewCurrCode").value.trim().toUpperCase();
+    const rate = Number($("inputNewCurrRate").value);
+    if (code && rate > 0) {
+      saveTripMeta({ currencies: { ...tripData.currencies, [code]: rate } });
+      $("inputNewCurrCode").value = "";
+      $("inputNewCurrRate").value = "";
+      showToast(`已設定 1 ${code} = ${rate} TWD`);
+    }
+  };
+
+  $("btnShareLink").onclick = async () => {
+    try { await navigator.clipboard.writeText(window.location.href); showToast("已複製行程分享連結"); }
+    catch { prompt("複製此連結分享給旅伴：", window.location.href); }
+  };
+  const createRoom = () => {
+    const newId = "jp-" + Math.random().toString(36).slice(2, 8);
+    window.location.search = `?trip=${newId}`;
+  };
+  $("btnCreateNewRoom").onclick = createRoom;
+  $("btnNewRoomFromSettings").onclick = createRoom;
+  $("btnResetDemo").onclick = () => {
+    expenses = createDemoExpenses();
+    settlementsMap = {};
+    saveLocalState();
+    renderAll();
+    showToast("已重設 3 筆日本旅遊範例");
+  };
+
+  $("btnCopyLine").onclick = async () => {
+    const text = buildLineSummary();
+    try { await navigator.clipboard.writeText(text); showToast("已複製 LINE 對帳摘要"); }
+    catch { prompt("請手動複製：", text); }
+  };
+  $("btnExportCsv").onclick = () => {
+    const header = "天數,分類,項目,付款人,原幣別,原幣金額,匯率,10%加成,TWD金額,狀態,備註\n";
+    const rows = expenses.map((e) =>
+      [e.dayLabel, e.category, `"${e.title}"`, e.payer, e.currency, e.originalAmount, e.rateToTwd, e.serviceFee10 ? "Y" : "N", e.twdAmount, e.deleted ? "已刪除" : "正常", `"${e.note || ""}"`].join(",")
+    ).join("\n");
+    downloadFile("\uFEFF" + header + rows, `${tripId}_expenses.csv`, "text/csv;charset=utf-8;");
+  };
+  $("btnExportJson").onclick = () => {
+    downloadFile(JSON.stringify({ tripData, expenses, settlementsMap }, null, 2), `${tripId}_backup.json`, "application/json");
+  };
+
+  initStorage();
+</script>
+</body>
+</html>
